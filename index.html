@@ -179,7 +179,7 @@ const TEAMS = {
 // fur colours for the Gilla team rigs (by code, like the reference sheet)
 const FUR = [{ n: '900', c: 0xe0352b }, { n: '940', c: 0xf0782a }, { n: '099', c: 0x62d4c6 }, { n: '509', c: 0x7b58e0 }, { n: '937', c: 0xec6aa6 }];
 const KINDS = {
-  capuchin: { team: 'cap', label: 'Capuchin', r: .36, ps: .36, speed: 6.8, jump: 5.4, hop: .28, arm: 1.3, head: .32, fur: 0xb9b7b2, face: 0xa06a42, trim: 0xc08a5c, eye: 0x0c0a09 },
+  capuchin: { team: 'cap', label: 'Capuchin', r: .36, ps: .36, speed: 6.8, jump: 5.4, hop: .28, arm: 1.3, head: .32, fur: 0xb9b7b2, face: 0xd8a07a, trim: 0xe8bc98, eye: 0x0c0a09 },
   scary:    { team: 'cap', label: 'Big Scary', r: .42, ps: .4, speed: 6.4, jump: 5.2, hop: .3, arm: 1.3, head: .34, fur: 0x2c2832, face: 0x5c5862, trim: 0x6a6670, eye: 0x111111 },
   gorilla:  { team: 'gor', label: 'Gorilla', r: .42, ps: .4, speed: 6.4, jump: 5.2, hop: .3, arm: 1.3, head: .34, fur: FUR[0].c, face: 0x8e8e8a, trim: 0x9c9c98, eye: 0x111111, colored: true },
   gilla:    { team: 'gor', label: 'Gilla', r: .72, ps: .5, speed: 5.2, jump: 5.2, hop: .5, arm: 1.55, head: .46, fur: FUR[2].c, face: 0x8e8e8a, trim: 0xe8b630, eye: 0xffd21a, glow: true, colored: true }
@@ -1019,14 +1019,21 @@ function faceMaterial(kind) {
   const E = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill(); };
   c.lineCap = 'round'; c.lineJoin = 'round';
   if (kind === 'capuchin') {
-    E(256, 340, 120, 82, '#c08a5c');                               // lighter muzzle patch
+    // soft shading: darker brow line and eye sockets, lighter muzzle
+    E(256, 330, 112, 92, 'rgba(255,226,200,.55)');
+    E(256, 150, 150, 40, 'rgba(120,70,45,.35)');
     for (const sd of [-1, 1]) {
-      E(256 + sd * 88, 205, 38, 42, '#140c08'); E(256 + sd * 78, 190, 11, 11, '#fff');
-      c.strokeStyle = '#5a321c'; c.lineWidth = 13; c.beginPath(); c.moveTo(256 + sd * 50, 140); c.quadraticCurveTo(256 + sd * 90, 122, 256 + sd * 128, 140); c.stroke();
-      E(256 + sd * 20, 298, 9, 6, '#3a2014');
+      const x = 256 + sd * 70, y = 210;
+      E(x, y, 58, 58, 'rgba(110,60,38,.35)');                         // socket
+      E(x, y, 42, 46, '#2a160c'); E(x + sd * -3, y + 3, 30, 33, '#140a05');  // brown iris, dark pupil
+      E(x - 13, y - 15, 11, 11, '#fff'); E(x + 12, y + 14, 5, 5, 'rgba(255,255,255,.7)');
+      c.strokeStyle = 'rgba(90,50,30,.8)'; c.lineWidth = 9; c.beginPath(); c.moveTo(x - 44, y - 62); c.quadraticCurveTo(x, y - 74, x + 44, y - 60); c.stroke();
     }
-    c.fillStyle = '#1e0e08'; c.beginPath(); c.moveTo(186, 340); c.quadraticCurveTo(256, 330, 326, 340); c.quadraticCurveTo(256, 430, 186, 340); c.fill();
-    E(256, 382, 34, 14, '#c95d55');
+    c.fillStyle = '#9a5c40'; c.beginPath(); c.moveTo(232, 282); c.quadraticCurveTo(256, 272, 280, 282); c.quadraticCurveTo(268, 312, 256, 314); c.quadraticCurveTo(244, 312, 232, 282); c.fill();
+    E(246, 300, 6, 5, '#4a2414'); E(266, 300, 6, 5, '#4a2414');
+    c.fillStyle = '#3a1a10'; c.beginPath(); c.moveTo(206, 352); c.quadraticCurveTo(256, 344, 306, 352); c.quadraticCurveTo(256, 420, 206, 352); c.fill();
+    E(256, 388, 28, 12, '#d66f68');
+    c.strokeStyle = 'rgba(120,70,45,.6)'; c.lineWidth = 6; c.beginPath(); c.moveTo(200, 346); c.lineTo(212, 352); c.moveTo(312, 346); c.lineTo(300, 352); c.stroke();
   } else {
     const pupil = kind === 'gilla' ? '#ffd21a' : '#111';
     for (const sd of [-1, 1]) {
@@ -1058,9 +1065,12 @@ class Avatar {
       part(body, SPH, F(fur), 0, .02, 0, .6, .92, .54);
       part(body, SPH, F(0xd9d5cc), 0, .05, .36, .36, .56, .2);
       part(head, SPH, F(fur), 0, 0, 0, .58, .55, .55);
-      for (let i = 0; i < 12; i++) { const q = i / 12 * Math.PI * 2; part(head, SPH, F(0xd2cfc8), Math.cos(q) * .43, Math.sin(q) * .44 + .01, .3, .12, .12, .1); }
-      part(head, SPH, S(k.face), 0, 0, .4, .4, .42, .22);
-      faceDecal(head, kind, 0, 0, .4, .4, .42, .22);
+      // capuchin look: cream fur framing the face, a dark cap of fur on the crown, a peach-tan face
+      part(head, SPH, F(0xebe4d6), 0, -.03, .24, .52, .52, .34);
+      part(head, SPH, F(0x3b2b22), 0, .26, -.02, .52, .32, .5);
+      part(head, SPH, F(0x3b2b22), 0, .37, .17, .4, .2, .34);
+      part(head, SPH, S(k.face), 0, -.04, .4, .36, .38, .22);
+      faceDecal(head, kind, 0, -.04, .4, .36, .38, .22);
     } else {
       // gorilla, gilla and the big scary share one rig; the scary just has dark fur and a darker face
       const g1 = kind === 'scary' ? 0x625e68 : 0x9a9a96, g2 = kind === 'scary' ? 0x56525c : 0x8a8a86;
