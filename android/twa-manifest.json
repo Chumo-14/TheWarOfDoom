@@ -1,0 +1,43 @@
+{
+  "packageId": "com.canopywar.vr",
+  "host": "chumo-14.github.io",
+  "name": "Canopy War VR",
+  "launcherName": "Canopy War",
+  "display": "standalone",
+  "themeColor": "#0F1F14",
+  "themeColorDark": "#0F1F14",
+  "navigationColor": "#0F1F14",
+  "navigationColorDark": "#0F1F14",
+  "navigationDividerColor": "#0F1F14",
+  "navigationDividerColorDark": "#0F1F14",
+  "backgroundColor": "#0F1F14",
+  "enableNotifications": false,
+  "startUrl": "/TheWarOfDoom/index.html?app=1",
+  "iconUrl": "https://chumo-14.github.io/TheWarOfDoom/icons/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./canopywar.keystore",
+    "alias": "canopywar"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://chumo-14.github.io/TheWarOfDoom/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": true,
+  "horizonOSAppMode": "immersive",
+  "fullScopeUrl": "https://chumo-14.github.io/TheWarOfDoom/",
+  "minSdkVersion": 23,
+  "orientation": "landscape",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}
