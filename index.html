@@ -617,11 +617,53 @@ function truck(x, z, along, c = 0x4c5434, wreck) {
   for (const a of [-1.8, 1.8]) for (const b of [-1, 1]) stat(CYL, 0x1c1c1a, null, x + (along ? b : a), .45, z + (along ? a : b), .45, .35, .45, 0, along ? 0 : Math.PI / 2, along ? Math.PI / 2 : 0);
   if (!wreck) stat(BOX, 0x6b6f4e, 'cloth', x - sg[0] * .7, 2.05, z - sg[1] * .7, along ? 2.15 : 4, .9, along ? 4 : 2.15);
 }
+// waving cloth flags: a team flag texture with fabric weave, vertex waves that grow toward the free edge
+const flagU = { value: 0 }, flagTex = {};
+function flagTexture(t) {
+  if (flagTex[t]) return flagTex[t];
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 320; const c = cv.getContext('2d'), T = TEAMS[t];
+  const paint = weave => {
+    c.fillStyle = T.css; c.fillRect(0, 0, 512, 320);
+    c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(0, 128, 512, 18); c.fillRect(0, 174, 512, 18);
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, 0, 26, 320);
+    c.save(); c.translate(300, 160); c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 86, 0, 7); c.fill();
+    c.fillStyle = T.css; c.beginPath(); c.arc(0, 0, 70, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 4, 40, 0, 7); c.fill(); c.arc(-40, -28, 16, 0, 7); c.arc(40, -28, 16, 0, 7); c.fill();
+    c.fillStyle = T.css; c.beginPath(); c.arc(-14, -2, 8, 0, 7); c.arc(14, -2, 8, 0, 7); c.fill(); c.restore();
+    c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 6; c.strokeRect(3, 3, 506, 314);
+    if (weave) { c.globalCompositeOperation = 'multiply'; c.globalAlpha = .55; c.drawImage(weave, 0, 0, 512, 512); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+  };
+  paint(null);
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = ANISO;
+  const img = new Image(); img.onload = () => { paint(img); tx.needsUpdate = true; }; img.src = 'lib/tex/cloth.jpg';
+  return flagTex[t] = tx;
+}
+function makeFlag(t, w, h) {
+  const g = new THREE.PlaneGeometry(w, h, 28, 10); g.translate(w / 2, 0, 0);
+  const m = new THREE.MeshLambertMaterial({ map: flagTexture(t), side: THREE.DoubleSide });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uT = flagU; sh.uniforms.uW = { value: w };
+    sh.vertexShader = 'uniform float uT; uniform float uW;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `
+        float fw = position.x / uW, ph = position.x * 3.0 - uT * 4.6 + position.y * 1.1;
+        float amp = .2 * fw + .03, dz = (cos(ph) * 3.0 * amp + sin(ph) * .2 / uW) + .6 * cos(position.x * 1.7 - uT * 2.3) * .08 * fw;
+        vec3 objectNormal = normalize(vec3(-dz, 0.0, 1.0));`)
+      .replace('#include <begin_vertex>', `
+        vec3 transformed = vec3(position);
+        transformed.z += sin(ph) * amp + sin(position.x * 1.7 - uT * 2.3) * .08 * fw;
+        transformed.y -= fw * fw * .1 * uW;`);
+  };
+  const fl = new THREE.Mesh(g, m); fl.castShadow = true; fl.userData.own = 1;
+  return fl;
+}
 function flagPole(x, z, t, y0 = 0) {
-  stat(CYL, 0x7a7a74, null, x, y0 + 3.5, z, .05, 7, .05);
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1, 10, 2), new THREE.MeshLambertMaterial({ color: TEAMS[t].color, side: THREE.DoubleSide }));
-  fl.position.set(x, y0 + 6.3, z + .92); fl.rotation.y = Math.PI / 2; fl.castShadow = true; fl.userData.own = 1;
-  worldG.add(fl); banners.push(fl);
+  stat(CYL, 0x8a8a84, 'stone', x, y0 + 3.5, z, .06, 7, .06);
+  stat(SPH, 0xd8b040, null, x, y0 + 7.08, z, .11, .11, .11);
+  stat(CYL, 0xd8d2c0, null, x + .07, y0 + 3.6, z, .012, 6.9, .012);
+  stat(CYL, 0x5a5a54, null, x, y0 + .12, z, .22, .24, .22);
+  const fl = makeFlag(t, 1.9, 1.15);
+  fl.position.set(x, y0 + 6.35, z + .07); fl.rotation.y = -Math.PI / 2;
+  worldG.add(fl);
 }
 function smokeAt(x, y, z, dark = .3, n = 26) { smokes.push({ x, y, z, dark, n, parts: [] }); }
 // bases
@@ -637,8 +679,8 @@ function buildBase(t, style) {
     block(x - s * 3.3, .45, 0, 1.6, .9, 3.2, 0x8e8878, 'stone');
     block(x + s * 3.4, 2.5, 0, .5, 5, 8, 0x7a5232);
     trunk(x + s * 3.9, 0, .12, 9, 0x4a3420);
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6, 10, 2), new THREE.MeshLambertMaterial({ color: T.color, side: THREE.DoubleSide }));
-    fl.position.set(x + s * 3.9, 8.1, 1.32); fl.rotation.y = Math.PI / 2; fl.castShadow = true; fl.userData.own = 1; worldG.add(fl); banners.push(fl);
+    const fl = makeFlag(t, 2.6, 1.6); fl.position.set(x + s * 3.9, 8.1, .16); fl.rotation.y = -Math.PI / 2; worldG.add(fl);
+    stat(SPH, 0xd8b040, null, x + s * 3.9, 9.05, 0, .14, .14, .14);
   } else if (style === 'bunker') {
     for (let i = 0; i < 9; i++) stat(BOX, 0x6e5232, 'wood', x - 2.4 + i * .6, .03, 0, .5, .06, 7.6);
     sandbags(x + s * 2.8, 0, 8.4, false, 7);
@@ -2292,7 +2334,7 @@ function step(dt) {
   for (const q of fx) { if (q.life <= 0) continue; q.life -= dt; q.v.y -= G * .5 * dt; q.mesh.position.addScaledVector(q.v, dt); q.mesh.scale.setScalar(Math.max(.01, q.life / .8)); q.mesh.visible = q.life > 0; }
   for (const t of tracers) { if (t.life <= 0) continue; t.life -= dt; t.mesh.material.opacity = Math.max(0, t.life / .07); if (t.life <= 0) t.mesh.visible = false; }
   for (const f of flashes) { if (f.life <= 0) continue; f.life -= dt; f.s.material.opacity = Math.max(0, f.life / f.max); if (f.life <= 0) f.s.visible = false; }
-  banners.forEach((b, i) => b.rotation.x = Math.sin(perfT * 2 + i) * .08);
+  flagU.value = perfT;
   clouds.forEach((c, i) => { c.position.x += dt * (.6 + i % 3 * .2); if (c.position.x > 220) c.position.x = -220; });
   const mp = motes.geometry.attributes.position;
   for (let i = 0; i < mp.count; i++) { let y = mp.getY(i) + dt * .15, x = mp.getX(i) + Math.sin(perfT * .5 + i) * dt * .2; if (y > 12) y = .3; mp.setXY(i, x, y); }
