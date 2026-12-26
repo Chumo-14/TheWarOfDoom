@@ -1011,6 +1011,40 @@ function handRig(h, pm, sd, sc) {
   const t2 = new THREE.Group(); t2.position.set(0, .092 * sc, 0); t2.rotation.x = .5; t1.add(t2);
   box(t2, 0, .036, 0, .052, .078, .054);
 }
+// flat painted faces: a canvas face drawn onto a thin curved patch that hugs the face plate
+const faceMats = {};
+function faceMaterial(kind) {
+  if (faceMats[kind]) return faceMats[kind];
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), k = KINDS[kind];
+  const E = (x, y, rx, ry, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill(); };
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  if (kind === 'capuchin') {
+    E(256, 340, 120, 82, '#c08a5c');                               // lighter muzzle patch
+    for (const sd of [-1, 1]) {
+      E(256 + sd * 88, 205, 38, 42, '#140c08'); E(256 + sd * 78, 190, 11, 11, '#fff');
+      c.strokeStyle = '#5a321c'; c.lineWidth = 13; c.beginPath(); c.moveTo(256 + sd * 50, 140); c.quadraticCurveTo(256 + sd * 90, 122, 256 + sd * 128, 140); c.stroke();
+      E(256 + sd * 20, 298, 9, 6, '#3a2014');
+    }
+    c.fillStyle = '#1e0e08'; c.beginPath(); c.moveTo(186, 340); c.quadraticCurveTo(256, 330, 326, 340); c.quadraticCurveTo(256, 430, 186, 340); c.fill();
+    E(256, 382, 34, 14, '#c95d55');
+  } else {
+    const pupil = kind === 'gilla' ? '#ffd21a' : '#111';
+    for (const sd of [-1, 1]) {
+      const x = 256 + sd * 98, y = 222;
+      E(x, y, 66, 66, '#55555a'); E(x, y, 52, 52, '#f6f6f4'); E(x + sd * -4, y + 4, 25, 25, pupil);
+      if (kind === 'gilla') E(x + sd * -4, y + 4, 11, 11, '#1a1406');
+      E(x - 10, y - 10, 9, 9, '#fff');
+      c.strokeStyle = '#4a4a4e'; c.lineWidth = 16; c.beginPath(); c.moveTo(x - 60, y - 78); c.quadraticCurveTo(x, y - 96, x + 60, y - 78); c.stroke();
+    }
+    E(256, 350, 70, 42, 'rgba(40,40,44,.22)');                      // soft muzzle shading
+    E(234, 334, 12, 8, '#2a2a2c'); E(278, 334, 12, 8, '#2a2a2c');
+    c.strokeStyle = '#2a2a2c'; c.lineWidth = 11; c.beginPath(); c.moveTo(200, 392); c.quadraticCurveTo(256, 420, 312, 392); c.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
+  return faceMats[kind] = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+}
+const FACE_CAP = new THREE.SphereGeometry(1, 28, 20, Math.PI / 2 - 1.25, 2.5, Math.PI / 2 - 1.25, 2.5);
+function faceDecal(head, kind, x, y, z, sx, sy, sz) { const m = part(head, FACE_CAP, faceMaterial(kind), x, y, z, sx * 1.015, sy * 1.015, sz * 1.04); m.castShadow = false; m.renderOrder = 2; return m; }
 class Avatar {
   constructor(kind, scale, fc = 0) {
     const k = KINDS[kind], s = scale ?? k.r, tc = TEAMS[k.team].color, fur = k.colored ? FUR[fc % FUR.length].c : k.fur;
@@ -1026,15 +1060,7 @@ class Avatar {
       part(head, SPH, F(fur), 0, 0, 0, .58, .55, .55);
       for (let i = 0; i < 12; i++) { const q = i / 12 * Math.PI * 2; part(head, SPH, F(0xd2cfc8), Math.cos(q) * .43, Math.sin(q) * .44 + .01, .3, .12, .12, .1); }
       part(head, SPH, S(k.face), 0, 0, .4, .4, .42, .22);
-      part(head, SPH, S(k.trim), 0, -.14, .52, .24, .16, .12);
-      for (const sd of [-1, 1]) {
-        part(head, SPH, C(k.eye), sd * .14, .08, .6, .075, .08, .045);
-        part(head, SPH, bas(0xffffff), sd * .12, .11, .64, .022, .022, .01);
-        part(head, SPH, C(0x6a3e22), sd * .14, .2, .58, .09, .025, .03);
-        part(head, SPH, C(0x3a2014), sd * .035, -.08, .645, .016, .011, .01);
-      }
-      part(head, SPH, C(0x1e0e08), 0, -.17, .64, .13, .065, .035);
-      part(head, SPH, C(0xc05a52), 0, -.2, .66, .07, .025, .02);
+      faceDecal(head, kind, 0, 0, .4, .4, .42, .22);
     } else {
       // gorilla, gilla and the big scary share one rig; the scary just has dark fur and a darker face
       const g1 = kind === 'scary' ? 0x625e68 : 0x9a9a96, g2 = kind === 'scary' ? 0x56525c : 0x8a8a86;
@@ -1042,18 +1068,11 @@ class Avatar {
       part(body, SPH, F(g1), 0, 0, .38, .38, .6, .2);
       part(head, SPH, F(fur), 0, 0, 0, .56, .52, .52);
       part(head, SPH, S(g2), 0, -.02, .38, .42, .36, .2);
-      part(head, SPH, S(0x7a7a76), 0, .2, .5, .36, .06, .08);
       for (const sd of [-1, 1]) {
-        part(head, SPH, S(0x5a5a58), sd * .17, .07, .56, .13, .13, .05);
-        part(head, SPH, C(0xf4f4f4), sd * .17, .07, .6, .1, .1, .04);
-        part(head, SPH, k.glow ? bas(k.eye) : C(0x111111), sd * .17, .07, .64, .05, .05, .02);
-        part(head, SPH, bas(0xffffff), sd * .15, .09, .66, .015, .015, .008);
         part(head, SPH, F(fur), sd * .55, .06, 0, .14, .17, .08);
         part(head, SPH, S(g2), sd * .58, .06, .03, .08, .1, .04);
       }
-      part(head, SPH, S(0x6e6e6a), 0, -.16, .52, .2, .11, .1);
-      part(head, SPH, C(0x2a2a2a), 0, -.115, .615, .05, .02, .012);
-      part(head, BOX, C(0x2a2a2a), 0, -.2, .615, .12, .014, .01);
+      faceDecal(head, kind, 0, -.02, .38, .42, .36, .2);
       if (kind === 'gilla') {
         for (let i = 0; i < 5; i++) part(body, CONE, S(k.trim), 0, .75 - i * .32, -.5 + Math.abs(i - 2) * .03, .09, .3, .09).rotation.x = -.5 - i * .2;
         part(body, CONE, F(fur), 0, -.6, -.85, .16, .9, .16).rotation.x = -Math.PI / 2 - .4;
