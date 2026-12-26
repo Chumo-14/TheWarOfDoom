@@ -1035,17 +1035,20 @@ function faceMaterial(kind) {
     E(256, 388, 28, 12, '#d66f68');
     c.strokeStyle = 'rgba(120,70,45,.6)'; c.lineWidth = 6; c.beginPath(); c.moveTo(200, 346); c.lineTo(212, 352); c.moveTo(312, 346); c.lineTo(300, 352); c.stroke();
   } else {
-    const pupil = kind === 'gilla' ? '#ffd21a' : '#111';
+    // inset mask: dark outline round the face, big rimmed eyes, nostrils on a short muzzle, a flat mouth
+    const pupil = kind === 'gilla' ? '#ffd21a' : '#1a1a1c';
+    c.lineWidth = 22; c.strokeStyle = '#1c1c1e';
+    c.beginPath(); c.moveTo(256, 62); c.bezierCurveTo(400, 50, 470, 150, 440, 262); c.bezierCurveTo(420, 352, 360, 470, 256, 470); c.bezierCurveTo(152, 470, 92, 352, 72, 262); c.bezierCurveTo(42, 150, 112, 50, 256, 62); c.closePath(); c.stroke();
+    E(256, 360, 92, 78, 'rgba(30,30,34,.16)');
     for (const sd of [-1, 1]) {
-      const x = 256 + sd * 98, y = 222;
-      E(x, y, 66, 66, '#55555a'); E(x, y, 52, 52, '#f6f6f4'); E(x + sd * -4, y + 4, 25, 25, pupil);
-      if (kind === 'gilla') E(x + sd * -4, y + 4, 11, 11, '#1a1406');
-      E(x - 10, y - 10, 9, 9, '#fff');
-      c.strokeStyle = '#4a4a4e'; c.lineWidth = 16; c.beginPath(); c.moveTo(x - 60, y - 78); c.quadraticCurveTo(x, y - 96, x + 60, y - 78); c.stroke();
+      const x = 256 + sd * 90, y = 210;
+      E(x, y, 62, 58, '#1c1c1e'); E(x, y, 50, 46, '#d8dcd8'); E(x, y, 36, 34, '#7c8c88');
+      E(x, y + 2, 22, 22, pupil); if (kind === 'gilla') E(x, y + 2, 10, 10, '#1a1406');
+      E(x - 12, y - 12, 9, 9, '#fff');
     }
-    E(256, 350, 70, 42, 'rgba(40,40,44,.22)');                      // soft muzzle shading
-    E(234, 334, 12, 8, '#2a2a2c'); E(278, 334, 12, 8, '#2a2a2c');
-    c.strokeStyle = '#2a2a2c'; c.lineWidth = 11; c.beginPath(); c.moveTo(200, 392); c.quadraticCurveTo(256, 420, 312, 392); c.stroke();
+    c.strokeStyle = '#1c1c1e'; c.lineWidth = 12; c.beginPath(); c.moveTo(256, 260); c.lineTo(256, 318); c.stroke();
+    E(236, 322, 15, 10, '#1c1c1e'); E(276, 322, 15, 10, '#1c1c1e');
+    c.lineWidth = 12; c.beginPath(); c.moveTo(196, 392); c.quadraticCurveTo(256, 404, 316, 392); c.stroke();
   }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
   return faceMats[kind] = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -1074,25 +1077,29 @@ class Avatar {
     } else {
       // gorilla, gilla and the big scary share one rig; the scary just has dark fur and a darker face
       const g1 = kind === 'scary' ? 0x625e68 : 0x9a9a96, g2 = kind === 'scary' ? 0x56525c : 0x8a8a86;
-      part(body, SPH, F(fur), 0, .02, 0, .62, .94, .55);
-      part(body, SPH, F(g1), 0, 0, .38, .38, .6, .2);
-      part(head, SPH, F(fur), 0, 0, 0, .56, .52, .52);
-      part(head, SPH, S(g2), 0, -.02, .38, .42, .36, .2);
-      for (const sd of [-1, 1]) {
-        part(head, SPH, F(fur), sd * .55, .06, 0, .14, .17, .08);
-        part(head, SPH, S(g2), sd * .58, .06, .03, .08, .1, .04);
-      }
-      faceDecal(head, kind, 0, -.02, .38, .42, .36, .2);
+      // faceted low-poly ape build: broad hunched shoulders, barrel chest, narrower waist, small head set low
+      const FF = c => mat(c, 'fur', { obj: true }), SF = c => mat(c, 'skin', { obj: true });
+      part(body, ICO1, FF(fur), 0, .22, -.02, .64, .62, .52);           // chest
+      part(body, ICO1, FF(fur), 0, -.36, .02, .46, .5, .42);            // waist
+      for (const sd of [-1, 1]) part(body, ICO1, FF(fur), sd * .44, .46, -.04, .3, .28, .3);   // shoulders
+      part(body, SPH, F(g1), 0, .08, .33, .3, .4, .12);                // chest patch
+      part(head, ICO1, FF(fur), 0, -.06, -.02, .44, .44, .42);
+      part(head, ICO1, FF(fur), 0, .14, .06, .42, .16, .36);            // heavy brow
+      part(head, SPH, S(g2), 0, -.08, .26, .3, .33, .17);
+      faceDecal(head, kind, 0, -.08, .26, .3, .33, .17);
+      for (const sd of [-1, 1]) part(head, ICO1, FF(fur), sd * .42, -.02, -.02, .1, .12, .07);   // small ears
       if (kind === 'gilla') {
         for (let i = 0; i < 5; i++) part(body, CONE, S(k.trim), 0, .75 - i * .32, -.5 + Math.abs(i - 2) * .03, .09, .3, .09).rotation.x = -.5 - i * .2;
         part(body, CONE, F(fur), 0, -.6, -.85, .16, .9, .16).rotation.x = -Math.PI / 2 - .4;
       }
     }
     const band = part(body, BAND, mat(tc), 0, .1, 0, .6, .9, 1.0); band.rotation.set(0, Math.PI / 2, 0); band.rotateOnWorldAxis(new V3(0, 0, 1), .55);
-    this.shoulders = [new V3(-.52, .5, 0), new V3(.52, .5, 0)];
+    const ape = kind !== 'capuchin';
+    this.armW = ape ? .17 : .12;
+    this.shoulders = ape ? [new V3(-.5, .46, -.04), new V3(.5, .46, -.04)] : [new V3(-.52, .5, 0), new V3(.52, .5, 0)];
     this.arms = []; this.hands = [];
     for (let i = 0; i < 2; i++) {
-      const a = new THREE.Mesh(ARM, furM(fur)); a.castShadow = true; root.add(a); this.arms.push(a);
+      const a = new THREE.Mesh(ARM, ape ? mat(fur, 'fur', { obj: true }) : furM(fur)); a.castShadow = true; root.add(a); this.arms.push(a);
       const h = new THREE.Group(); h.scale.setScalar(1.05); root.add(h); this.hands.push(h);
       // chunky hand pointing along the arm (local +y): flat palm block, four thick jointed fingers, a thumb
       const pm = kind === 'capuchin' ? skinM(0x6e5444) : skinM(kind === 'scary' ? k.face : 0x8e8e8a), sd = i ? 1 : -1;
@@ -1119,7 +1126,7 @@ class Avatar {
     for (let i = 0; i < 2; i++) {
       const sh = this.shoulders[i], hp = this.hands[i].position, a = this.arms[i];
       tmpA.subVectors(hp, sh); const len = Math.max(.05, tmpA.length());
-      a.position.copy(sh); a.quaternion.setFromUnitVectors(UP, tmpA.divideScalar(len)); a.scale.set(.12, len, .12);
+      a.position.copy(sh); a.quaternion.setFromUnitVectors(UP, tmpA.divideScalar(len)); a.scale.set(this.armW, len, this.armW);
       this.hands[i].quaternion.copy(a.quaternion);
     }
   }
