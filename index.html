@@ -300,10 +300,12 @@ function det(kind) {
     const t = new THREE.CanvasTexture(noiseCanvas(kind));
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; t.colorSpace = THREE.NoColorSpace;
     DET[kind] = t;
+    // real CC0 photo texture (Poly Haven), colour-normalised so the material colour still tints it
+    const img = new Image(); img.onload = () => { t.dispose(); t.image = img; t.generateMipmaps = true; t.needsUpdate = true; }; img.src = 'lib/tex/' + kind + '.jpg';
   }
   return DET[kind];
 }
-const DSCALE = { grass: .22, bark: .9, stone: .32, wood: .55, leaf: .35, fur: 2.6, mud: .3, cloth: 1.4 };
+const DSCALE = { grass: .3, bark: .7, stone: .4, wood: .5, leaf: .45, fur: 1.2, mud: .3, cloth: 1.1 };
 const matC = {};
 function mat(color, kind, o = {}) {
   const key = color + '|' + (kind || '') + '|' + (o.obj ? 1 : 0) + (o.vc ? 1 : 0) + (o.smooth ? 1 : 0) + (o.em || 0);
@@ -318,7 +320,7 @@ function mat(color, kind, o = {}) {
         (o.obj ? 'vDP = position; vDN = normal;' : 'vDP = (modelMatrix * vec4(position, 1.0)).xyz; vDN = normalize(mat3(modelMatrix) * normal);'));
       sh.fragmentShader = 'uniform sampler2D tDet; uniform float dSc; varying vec3 vDP; varying vec3 vDN;\n' + sh.fragmentShader.replace('#include <color_fragment>',
         '#include <color_fragment>\n{ vec3 bw = pow(abs(normalize(vDN)), vec3(4.0)); bw /= (bw.x + bw.y + bw.z); vec3 p = vDP * dSc;' +
-        ' float d = texture2D(tDet, p.zy).r * bw.x + texture2D(tDet, p.xz).r * bw.y + texture2D(tDet, p.xy).r * bw.z; diffuseColor.rgb *= mix(0.84, 1.16, d); }');
+        ' vec3 d = texture2D(tDet, p.zy).rgb * bw.x + texture2D(tDet, p.xz).rgb * bw.y + texture2D(tDet, p.xy).rgb * bw.z; diffuseColor.rgb *= mix(vec3(1.0), d * 2.0, 0.85); }');
     };
     m.customProgramCacheKey = () => key;
   }

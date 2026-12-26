@@ -1,0 +1,10 @@
+Textures from Poly Haven (https://polyhaven.com), released under CC0 (public domain). No attribution required.
+grass.jpg  leafy_grass
+mud.jpg    brown_mud_02
+stone.jpg  gray_rocks
+wood.jpg   weathered_planks
+bark.jpg   bark_brown_02
+leaf.jpg   leaves_forest_ground
+cloth.jpg  denim_fabric_04
+fur.jpg    brown_mud_dry
+Resized to 512px and colour-normalised for tinting.
