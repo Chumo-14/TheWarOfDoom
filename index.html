@@ -99,7 +99,7 @@ details ul{padding-left:18px;margin:4px 0}
 <script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 {
 const TEST =  false;
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
@@ -180,11 +180,11 @@ const TEAMS = {
 const FUR = [{ n: '900', c: 0xe0352b }, { n: '940', c: 0xf0782a }, { n: '099', c: 0x62d4c6 }, { n: '509', c: 0x7b58e0 }, { n: '937', c: 0xec6aa6 }];
 const KINDS = {
   capuchin: { team: 'cap', label: 'Capuchin', r: .36, ps: .36, speed: 6.8, jump: 5.4, hop: .28, arm: 1.3, head: .32, fur: 0xb9b7b2, face: 0xa06a42, trim: 0xc08a5c, eye: 0x0c0a09 },
-  scary:    { team: 'cap', label: 'Big Scary', r: .72, ps: .5, speed: 5.2, jump: 5.2, hop: .5, arm: 1.55, head: .46, fur: 0x1d1822, face: 0x3d3142, trim: 0x0b090d, eye: 0xff3b1f, glow: true },
+  scary:    { team: 'cap', label: 'Big Scary', r: .42, ps: .4, speed: 6.4, jump: 5.2, hop: .3, arm: 1.3, head: .34, fur: 0x2c2832, face: 0x5c5862, trim: 0x6a6670, eye: 0x111111 },
   gorilla:  { team: 'gor', label: 'Gorilla', r: .42, ps: .4, speed: 6.4, jump: 5.2, hop: .3, arm: 1.3, head: .34, fur: FUR[0].c, face: 0x8e8e8a, trim: 0x9c9c98, eye: 0x111111, colored: true },
   gilla:    { team: 'gor', label: 'Gilla', r: .72, ps: .5, speed: 5.2, jump: 5.2, hop: .5, arm: 1.55, head: .46, fur: FUR[2].c, face: 0x8e8e8a, trim: 0xe8b630, eye: 0xffd21a, glow: true, colored: true }
 };
-const TRAITS = { capuchin: 'Small, fluffy and quick. Hard to hit.', scary: 'Huge reach, glowing red eyes. Big target.', gorilla: 'Bright fur in 5 colours. Fast on the ground.', gilla: 'Big spiked Gilla with huge reach. Big target.' };
+const TRAITS = { capuchin: 'Small, fluffy and quick. Hard to hit.', scary: 'Dark-furred monkey. Same size and speed as a gorilla.', gorilla: 'Bright fur in 5 colours. Fast on the ground.', gilla: 'Big spiked Gilla with huge reach. Big target.' };
 const ROSTER = { cap: ['capuchin', 'capuchin', 'capuchin', 'scary'], gor: ['gorilla', 'gorilla', 'gorilla', 'gilla'] };
 const TEAM_KINDS = { cap: ['capuchin', 'scary'], gor: ['gorilla', 'gilla'] };
 const GUNS = {
@@ -305,7 +305,7 @@ function det(kind) {
   }
   return DET[kind];
 }
-const DSCALE = { grass: .3, bark: .7, stone: .4, wood: .5, leaf: .45, fur: 1.2, mud: .3, cloth: 1.1 };
+const DSCALE = { grass: .3, bark: .7, stone: .4, wood: .5, leaf: .45, fur: 1.0, mud: .3, cloth: 1.1, skin: 1.6 };
 const matC = {};
 function mat(color, kind, o = {}) {
   const key = color + '|' + (kind || '') + '|' + (o.obj ? 1 : 0) + (o.vc ? 1 : 0) + (o.smooth ? 1 : 0) + (o.em || 0);
@@ -949,9 +949,15 @@ function drawWrist() {
 // ================= characters =================
 const ARM = new THREE.CylinderGeometry(1, .8, 1, 8); ARM.translate(0, .5, 0);
 const BAND = new THREE.TorusGeometry(1, .06, 6, 28);
+// rounded box: flat faces, smooth rounded edges and corners (radius .2 of the size), welded so it shades smoothly
+const RBOX = (() => {
+  const g = new THREE.BoxGeometry(1, 1, 1, 8, 8, 8), p = g.attributes.position, v = new V3(), r = .2, c = .5 - r;
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const q = v.clone().clampScalar(-c, c); v.sub(q); if (v.lengthSq() > 1e-9) v.setLength(r); q.add(v); p.setXYZ(i, q.x, q.y, q.z); }
+  g.deleteAttribute('normal'); g.deleteAttribute('uv'); const m = mergeVertices(g, 1e-4); m.computeVertexNormals(); return m;
+})();
 function part(g, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; }
-const furM = c => mat(c, null, { smooth: true });
-const skinM = c => mat(c, null, { smooth: true });
+const furM = c => mat(c, 'fur', { obj: true, smooth: true });
+const skinM = c => mat(c, 'skin', { obj: true, smooth: true });
 function makeHat(id) {
   const g = new THREE.Group();
   if (id === 'crown') {
@@ -987,6 +993,24 @@ function makeGun(id) {
   if (id === 'rifle') part(g, BOX, dark, 0, .06, -L * .05, .02, .025, .12);
   return g;
 }
+// chunky low-poly hand: +y runs from wrist to fingertips, fingers curl toward +z
+function handRig(h, pm, sd, sc) {
+  const box = (g, x, y, z, sx, sy, sz) => part(g, RBOX, pm, x * sc, y * sc, z * sc, sx * sc, sy * sc, sz * sc);
+  box(h, 0, .03, 0, .25, .21, .095);                    // palm block
+  box(h, 0, -.075, -.004, .21, .07, .085);              // heel of the palm, a little narrower
+  const lens = [.08, .098, .094, .074];
+  for (let f = 0; f < 4; f++) {
+    const fx = (-.09 + f * .06) * sd, L = lens[f];
+    const k1 = new THREE.Group(); k1.position.set(fx * sc, .125 * sc, .006 * sc); k1.rotation.x = .28; h.add(k1);
+    box(k1, 0, L / 2, 0, .054, L + .012, .06);          // first segment
+    const k2 = new THREE.Group(); k2.position.set(0, L * sc, .004 * sc); k2.rotation.x = .72; k1.add(k2);
+    box(k2, 0, L * .4, 0, .047, L * .8 + .01, .052);    // tip segment, tapered
+  }
+  const t1 = new THREE.Group(); t1.position.set(.118 * sd * sc, -.015 * sc, .03 * sc); t1.rotation.set(.5, 0, -.85 * sd); h.add(t1);
+  box(t1, 0, .046, 0, .06, .1, .062);
+  const t2 = new THREE.Group(); t2.position.set(0, .092 * sc, 0); t2.rotation.x = .5; t1.add(t2);
+  box(t2, 0, .036, 0, .052, .078, .054);
+}
 class Avatar {
   constructor(kind, scale, fc = 0) {
     const k = KINDS[kind], s = scale ?? k.r, tc = TEAMS[k.team].color, fur = k.colored ? FUR[fc % FUR.length].c : k.fur;
@@ -995,14 +1019,14 @@ class Avatar {
     const body = new THREE.Group(); root.add(body);
     const head = this.head = new THREE.Group(); head.position.set(0, 1.04, .1); root.add(head);
     // clean, slim rigs: smooth solid colours, upright torso, head on top, long thin arms
-    const C = c => mat(c, null, { smooth: true });
+    const C = c => mat(c, null, { smooth: true }), F = furM, S = skinM;
     if (kind === 'capuchin') {
-      part(body, SPH, C(fur), 0, .02, 0, .6, .92, .54);
-      part(body, SPH, C(0xd9d5cc), 0, .05, .36, .36, .56, .2);
-      part(head, SPH, C(fur), 0, 0, 0, .58, .55, .55);
-      for (let i = 0; i < 12; i++) { const q = i / 12 * Math.PI * 2; part(head, SPH, C(0xd2cfc8), Math.cos(q) * .43, Math.sin(q) * .44 + .01, .3, .12, .12, .1); }
-      part(head, SPH, C(k.face), 0, 0, .4, .4, .42, .22);
-      part(head, SPH, C(k.trim), 0, -.14, .52, .24, .16, .12);
+      part(body, SPH, F(fur), 0, .02, 0, .6, .92, .54);
+      part(body, SPH, F(0xd9d5cc), 0, .05, .36, .36, .56, .2);
+      part(head, SPH, F(fur), 0, 0, 0, .58, .55, .55);
+      for (let i = 0; i < 12; i++) { const q = i / 12 * Math.PI * 2; part(head, SPH, F(0xd2cfc8), Math.cos(q) * .43, Math.sin(q) * .44 + .01, .3, .12, .12, .1); }
+      part(head, SPH, S(k.face), 0, 0, .4, .4, .42, .22);
+      part(head, SPH, S(k.trim), 0, -.14, .52, .24, .16, .12);
       for (const sd of [-1, 1]) {
         part(head, SPH, C(k.eye), sd * .14, .08, .6, .075, .08, .045);
         part(head, SPH, bas(0xffffff), sd * .12, .11, .64, .022, .022, .01);
@@ -1011,56 +1035,39 @@ class Avatar {
       }
       part(head, SPH, C(0x1e0e08), 0, -.17, .64, .13, .065, .035);
       part(head, SPH, C(0xc05a52), 0, -.2, .66, .07, .025, .02);
-    } else if (kind === 'gorilla' || kind === 'gilla') {
-      const g1 = 0x9a9a96, g2 = 0x8a8a86;
-      part(body, SPH, C(fur), 0, .02, 0, .62, .94, .55);
-      part(body, SPH, C(g1), 0, 0, .38, .38, .6, .2);
-      part(head, SPH, C(fur), 0, 0, 0, .56, .52, .52);
-      part(head, SPH, C(g2), 0, -.02, .38, .42, .36, .2);
-      part(head, SPH, C(0x7a7a76), 0, .2, .5, .36, .06, .08);
+    } else {
+      // gorilla, gilla and the big scary share one rig; the scary just has dark fur and a darker face
+      const g1 = kind === 'scary' ? 0x625e68 : 0x9a9a96, g2 = kind === 'scary' ? 0x56525c : 0x8a8a86;
+      part(body, SPH, F(fur), 0, .02, 0, .62, .94, .55);
+      part(body, SPH, F(g1), 0, 0, .38, .38, .6, .2);
+      part(head, SPH, F(fur), 0, 0, 0, .56, .52, .52);
+      part(head, SPH, S(g2), 0, -.02, .38, .42, .36, .2);
+      part(head, SPH, S(0x7a7a76), 0, .2, .5, .36, .06, .08);
       for (const sd of [-1, 1]) {
-        part(head, SPH, C(0x5a5a58), sd * .17, .07, .56, .13, .13, .05);
+        part(head, SPH, S(0x5a5a58), sd * .17, .07, .56, .13, .13, .05);
         part(head, SPH, C(0xf4f4f4), sd * .17, .07, .6, .1, .1, .04);
         part(head, SPH, k.glow ? bas(k.eye) : C(0x111111), sd * .17, .07, .64, .05, .05, .02);
         part(head, SPH, bas(0xffffff), sd * .15, .09, .66, .015, .015, .008);
-        part(head, SPH, C(fur), sd * .55, .06, 0, .14, .17, .08);
-        part(head, SPH, C(g2), sd * .58, .06, .03, .08, .1, .04);
+        part(head, SPH, F(fur), sd * .55, .06, 0, .14, .17, .08);
+        part(head, SPH, S(g2), sd * .58, .06, .03, .08, .1, .04);
       }
-      part(head, SPH, C(0x6e6e6a), 0, -.16, .52, .2, .11, .1);
+      part(head, SPH, S(0x6e6e6a), 0, -.16, .52, .2, .11, .1);
       part(head, SPH, C(0x2a2a2a), 0, -.115, .615, .05, .02, .012);
       part(head, BOX, C(0x2a2a2a), 0, -.2, .615, .12, .014, .01);
       if (kind === 'gilla') {
-        for (let i = 0; i < 5; i++) part(body, CONE, C(k.trim), 0, .75 - i * .32, -.5 + Math.abs(i - 2) * .03, .09, .3, .09).rotation.x = -.5 - i * .2;
-        part(body, CONE, C(fur), 0, -.6, -.85, .16, .9, .16).rotation.x = -Math.PI / 2 - .4;
+        for (let i = 0; i < 5; i++) part(body, CONE, S(k.trim), 0, .75 - i * .32, -.5 + Math.abs(i - 2) * .03, .09, .3, .09).rotation.x = -.5 - i * .2;
+        part(body, CONE, F(fur), 0, -.6, -.85, .16, .9, .16).rotation.x = -Math.PI / 2 - .4;
       }
-    } else {
-      part(body, SPH, C(fur), 0, .02, 0, .68, 1.0, .6);
-      part(body, SPH, C(k.face), 0, 0, .4, .38, .58, .22);
-      part(head, SPH, C(fur), 0, 0, 0, .56, .52, .52);
-      part(head, SPH, C(k.face), 0, -.06, .36, .4, .34, .22);
-      for (const sd of [-1, 1]) {
-        part(head, SPH, bas(k.eye), sd * .16, .06, .56, .085, .07, .04);
-        part(head, SPH, bas(0xffffff), sd * .16, .07, .595, .035, .03, .015);
-        part(head, SPH, C(k.trim), sd * .17, .17, .54, .11, .025, .04).rotation.z = -sd * .3;
-        part(head, CONE, C(0xd8d0c0), sd * .3, .5, 0, .08, .32, .08).rotation.z = -sd * .35;
-      }
-      for (let i = -2; i <= 2; i++) part(head, CONE, C(0xf2efe6), i * .06, -.2, .56, .025, .09, .025).rotation.x = Math.PI;
     }
     const band = part(body, BAND, mat(tc), 0, .1, 0, .6, .9, 1.0); band.rotation.set(0, Math.PI / 2, 0); band.rotateOnWorldAxis(new V3(0, 0, 1), .55);
     this.shoulders = [new V3(-.52, .5, 0), new V3(.52, .5, 0)];
     this.arms = []; this.hands = [];
     for (let i = 0; i < 2; i++) {
-      const a = new THREE.Mesh(ARM, mat(fur, null, { smooth: true })); a.castShadow = true; root.add(a); this.arms.push(a);
+      const a = new THREE.Mesh(ARM, furM(fur)); a.castShadow = true; root.add(a); this.arms.push(a);
       const h = new THREE.Group(); h.scale.setScalar(1.05); root.add(h); this.hands.push(h);
-      // hand points along the arm (local +y): palm, four fingers and a thumb
+      // chunky hand pointing along the arm (local +y): flat palm block, four thick jointed fingers, a thumb
       const pm = kind === 'capuchin' ? skinM(0x6e5444) : skinM(kind === 'scary' ? k.face : 0x8e8e8a), sd = i ? 1 : -1;
-      part(h, SPH, pm, 0, .02, 0, .2, .17, .14);
-      for (let f = 0; f < 4; f++) {
-        const fx = (-.105 + f * .07) * sd, fl = f === 0 || f === 3 ? .085 : .1;
-        part(h, SPH, pm, fx, .15, .015, .036, fl, .042).rotation.x = .25;
-        part(h, SPH, pm, fx, .15 + fl * 1.45, .05, .032, fl * .75, .038).rotation.x = .7;
-      }
-      const th = part(h, SPH, pm, .17 * sd, .06, .06, .035, .085, .042); th.rotation.set(.4, 0, -.9 * sd);
+      handRig(h, pm, sd, 1);
       part(h, TOR, mat(tc), 0, -.1, 0, .115, .115, .3).rotation.x = Math.PI / 2;
     }
     this.hatHolder = new THREE.Group(); head.add(this.hatHolder); this.hat = '';
@@ -1836,11 +1843,8 @@ Object.assign(sfx, {
 function makeHand(kind, fc) {
   const k = KINDS[kind], g = new THREE.Group(), fur = k.colored ? FUR[fc % FUR.length].c : k.fur;
   const palm = kind === 'capuchin' ? 0xd0cdc6 : kind === 'scary' ? k.face : 0x8e8e8a;
-  part(g, SPH, skinM(palm), 0, 0, 0, .06, .045, .075);
-  part(g, SPH, skinM(palm), .045, .01, -.02, .022, .02, .035);
-  for (let i = 0; i < 4; i++) { const fx = -.039 + i * .026, fl = i === 0 ? .02 : .026;
-    part(g, SPH, skinM(palm), fx, -.004, -.075, .012, .012, fl).rotation.x = -.2;
-    part(g, SPH, skinM(palm), fx, -.014, -.075 - fl * 1.6, .011, .011, fl * .8).rotation.x = -.7; }
+  const hh = new THREE.Group(); hh.rotation.x = -Math.PI / 2; hh.scale.z = -1; hh.position.z = .03; g.add(hh);
+  handRig(hh, skinM(palm), 1, .3);
   part(g, SPH, furM(fur), 0, 0, .075, .052, .048, .05);
   part(g, TOR, mat(TEAMS[k.team].color), 0, 0, .1, .055, .055, .3);
   return g;
