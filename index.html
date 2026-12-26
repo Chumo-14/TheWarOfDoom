@@ -958,9 +958,15 @@ class Avatar {
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; part(head, SPH, furM(0xc4c2bd), Math.cos(a) * .48, Math.sin(a) * .46 + .02, .34, .16, .16, .12); }
       part(head, SPH, skinM(k.face), 0, -.02, .42, .5, .52, .3);
       part(head, SPH, skinM(k.trim), 0, -.17, .58, .3, .2, .16);
-      for (const sd of [-1, 1]) { part(head, SPH, skinM(k.eye), sd * .17, .1, .62, .085, .085, .05); part(head, SPH, bas(0xffffff), sd * .15, .13, .665, .02, .02, .01); part(head, SPH, skinM(0x7a4a2c), sd * .17, .22, .6, .1, .03, .04); }
-      part(head, SPH, skinM(0x1e0e08), 0, -.2, .68, .17, .09, .05);
-      part(head, SPH, skinM(0xb85a50), 0, -.24, .69, .09, .035, .03);
+      // eyes, brows, nostrils and an open smile sit on the face surface (they used to be buried inside it)
+      for (const sd of [-1, 1]) {
+        part(head, SPH, skinM(k.eye), sd * .17, .1, .69, .09, .095, .05);
+        part(head, SPH, bas(0xffffff), sd * .145, .14, .735, .026, .026, .012);
+        part(head, SPH, skinM(0x7a4a2c), sd * .17, .23, .675, .11, .03, .035).rotation.z = 0;
+        part(head, SPH, skinM(0x3a2014), sd * .04, -.1, .735, .018, .012, .01);
+      }
+      part(head, SPH, skinM(0x1e0e08), 0, -.2, .735, .16, .08, .04);
+      part(head, SPH, skinM(0xb85a50), 0, -.235, .755, .085, .03, .02);
     } else if (kind === 'gorilla' || kind === 'gilla') {
       // bright-fur rig: gray fuzzy belly and face plate, big round eyes with gray rims, side ears
       const gray = 0x9a9a96;
@@ -996,9 +1002,17 @@ class Avatar {
     this.arms = []; this.hands = [];
     for (let i = 0; i < 2; i++) {
       const a = new THREE.Mesh(ARM, furM(fur)); a.castShadow = true; root.add(a); this.arms.push(a);
-      const h = new THREE.Group(); root.add(h); this.hands.push(h);
-      part(h, SPH, kind === 'capuchin' ? furM(fur) : skinM(kind === 'scary' ? k.face : 0x8e8e8a), 0, 0, 0, .26, .2, .3);
-      part(h, TOR, mat(tc), 0, .05, 0, .2, .2, .4).rotation.x = Math.PI / 2;
+      const h = new THREE.Group(); h.scale.setScalar(1.25); root.add(h); this.hands.push(h);
+      // hand points along the arm (local +y): palm, four fingers and a thumb
+      const pm = kind === 'capuchin' ? skinM(0x6e5444) : skinM(kind === 'scary' ? k.face : 0x8e8e8a), sd = i ? 1 : -1;
+      part(h, SPH, pm, 0, .02, 0, .2, .17, .14);
+      for (let f = 0; f < 4; f++) {
+        const fx = (-.105 + f * .07) * sd, fl = f === 0 || f === 3 ? .085 : .1;
+        part(h, SPH, pm, fx, .15, .015, .036, fl, .042).rotation.x = .25;
+        part(h, SPH, pm, fx, .15 + fl * 1.45, .05, .032, fl * .75, .038).rotation.x = .7;
+      }
+      const th = part(h, SPH, pm, .17 * sd, .06, .06, .035, .085, .042); th.rotation.set(.4, 0, -.9 * sd);
+      part(h, TOR, mat(tc), 0, -.12, 0, .17, .17, .4).rotation.x = Math.PI / 2;
     }
     this.hatHolder = new THREE.Group(); head.add(this.hatHolder); this.hat = '';
     this.gun = null; this.gunId = '';
@@ -1021,6 +1035,7 @@ class Avatar {
       const sh = this.shoulders[i], hp = this.hands[i].position, a = this.arms[i];
       tmpA.subVectors(hp, sh); const len = Math.max(.05, tmpA.length());
       a.position.copy(sh); a.quaternion.setFromUnitVectors(UP, tmpA.divideScalar(len)); a.scale.set(.19, len, .19);
+      this.hands[i].quaternion.copy(a.quaternion);
     }
   }
   dispose() { scene.remove(this.root); if (this.gun) scene.remove(this.gun); }
@@ -1774,7 +1789,9 @@ function makeHand(kind, fc) {
   const palm = kind === 'capuchin' ? 0xd0cdc6 : kind === 'scary' ? k.face : 0x8e8e8a;
   part(g, SPH, skinM(palm), 0, 0, 0, .06, .045, .075);
   part(g, SPH, skinM(palm), .045, .01, -.02, .022, .02, .035);
-  for (let i = 0; i < 3; i++) part(g, SPH, skinM(palm), -.03 + i * .025, -.005, -.07, .014, .014, .024);
+  for (let i = 0; i < 4; i++) { const fx = -.039 + i * .026, fl = i === 0 ? .02 : .026;
+    part(g, SPH, skinM(palm), fx, -.004, -.075, .012, .012, fl).rotation.x = -.2;
+    part(g, SPH, skinM(palm), fx, -.014, -.075 - fl * 1.6, .011, .011, fl * .8).rotation.x = -.7; }
   part(g, SPH, furM(fur), 0, 0, .075, .052, .048, .05);
   part(g, TOR, mat(TEAMS[k.team].color), 0, 0, .1, .055, .055, .3);
   return g;
