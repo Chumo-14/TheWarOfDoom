@@ -1039,8 +1039,9 @@ function faceMaterial(kind) {
   } else {
     // light face plate with a thin dark outline, big rimmed eyes, a short muzzle with nostrils and mouth
     const pupil = kind === 'gilla' ? '#ffd21a' : '#141416';
+    c.fillStyle = kind === 'scary' ? '#6a6670' : '#8e8e8a';
     c.lineWidth = 13; c.strokeStyle = '#1a1a1c';
-    c.beginPath(); c.moveTo(256, 70); c.bezierCurveTo(390, 62, 452, 150, 432, 250); c.bezierCurveTo(418, 330, 350, 456, 256, 456); c.bezierCurveTo(162, 456, 94, 330, 80, 250); c.bezierCurveTo(60, 150, 122, 62, 256, 70); c.closePath(); c.stroke();
+    c.beginPath(); c.moveTo(256, 70); c.bezierCurveTo(390, 62, 452, 150, 432, 250); c.bezierCurveTo(418, 330, 350, 456, 256, 456); c.bezierCurveTo(162, 456, 94, 330, 80, 250); c.bezierCurveTo(60, 150, 122, 62, 256, 70); c.closePath(); c.fill(); c.stroke();
     E(256, 345, 86, 74, 'rgba(60,60,64,.18)');
     E(256, 150, 170, 52, 'rgba(40,40,44,.22)');                          // brow shadow
     for (const sd of [-1, 1]) {
@@ -1058,7 +1059,7 @@ function faceMaterial(kind) {
   return faceMats[kind] = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 }
 const FACE_CAP = new THREE.SphereGeometry(1, 28, 20, Math.PI / 2 - 1.25, 2.5, Math.PI / 2 - 1.25, 2.5);
-const FACE_CAP_APE = new THREE.SphereGeometry(1, 28, 20, Math.PI / 2 - .95, 1.9, Math.PI / 2 - .95, 1.9);
+const FACE_CAP_APE = new THREE.SphereGeometry(1, 28, 20, Math.PI / 2 - .8, 1.6, Math.PI / 2 - .75, 1.6);
 function faceDecal(head, kind, x, y, z, sx, sy, sz, cap = FACE_CAP) { const m = part(head, cap, faceMaterial(kind), x, y, z, sx * 1.015, sy * 1.015, sz * 1.04); m.castShadow = false; m.renderOrder = 2; return m; }
 class Avatar {
   constructor(kind, scale, fc = 0) {
@@ -1083,18 +1084,16 @@ class Avatar {
       // gorilla, gilla and the big scary share one rig; the scary just has dark fur and a darker face
       const g1 = kind === 'scary' ? 0x625e68 : 0x9a9a96, g2 = kind === 'scary' ? 0x56525c : 0x8a8a86;
       // lightly faceted ape build: one tapered torso (broad chest, narrower hips), small head set low and forward
-      const FF = c => mat(c, 'fur', { obj: true }), plate = kind === 'scary' ? 0x7a7680 : 0xb8b8b4;
+      const FF = c => mat(c, 'fur', { obj: true }), plate = kind === 'scary' ? 0x6a6670 : 0x8e8e8a;
       part(body, TORSO, FF(fur), 0, 0, -.02, 1, 1, .82);              // one tapered torso: broad chest, narrow hips
-      part(head, LPS, FF(fur), 0, -.04, .02, .36, .38, .35);
-      part(head, SPH, mat(plate, 'skin', { obj: true, smooth: true }), 0, -.07, .25, .28, .31, .15);
-      faceDecal(head, kind, 0, -.07, .25, .28, .31, .15, FACE_CAP_APE);
-      for (const sd of [-1, 1]) part(head, LPS, FF(fur), sd * .35, -.02, 0, .08, .1, .06);    // small ears
+      part(head, LPS, FF(fur), 0, -.16, .06, .36, .36, .34);           // head sits low between the shoulders
+      faceDecal(head, kind, 0, -.16, .06, .36, .36, .34, FACE_CAP_APE);   // mask painted straight onto the head
+      for (const sd of [-1, 1]) part(head, LPS, FF(fur), sd * .35, -.14, .04, .08, .1, .06);  // small ears
       if (kind === 'gilla') {
         for (let i = 0; i < 5; i++) part(body, CONE, S(k.trim), 0, .75 - i * .32, -.5 + Math.abs(i - 2) * .03, .09, .3, .09).rotation.x = -.5 - i * .2;
         part(body, CONE, F(fur), 0, -.6, -.85, .16, .9, .16).rotation.x = -Math.PI / 2 - .4;
       }
     }
-    const band = part(body, BAND, mat(tc), 0, .1, 0, .6, .9, 1.0); band.rotation.set(0, Math.PI / 2, 0); band.rotateOnWorldAxis(new V3(0, 0, 1), .55);
     const ape = kind !== 'capuchin';
     this.armW = ape ? .15 : .12;
     this.shoulders = ape ? [new V3(-.5, .48, -.06), new V3(.5, .48, -.06)] : [new V3(-.52, .5, 0), new V3(.52, .5, 0)];
